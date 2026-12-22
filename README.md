@@ -1,9 +1,9 @@
 # Dandelions
 
-A two-player board game where one player plants dandelions and the other blows their seeds across the board. Wind wins by filling every square.
+A two-player strategy game. Bloom plants dandelions and Wind spreads their seeds. Wind wins by covering the board.
 
-- Play on the same device or online with a room code.
-- Choose a 4×4, 5×5, or 6×6 board.
-- Play in six languages, including English and Turkish.
+Open `index.html` to play on one device.
 
-The game is MIT-licensed. The fonts use the SIL Open Font License.
+For online play, run `node server.js` with Node.js 22 from the project folder. Open [localhost:8080](http://localhost:8080), create a room and share its code with a player on the same server.
+
+See [deployment](DEPLOY.md) and [security](SECURITY.md) for hosting.

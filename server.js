@@ -56,9 +56,11 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(ab, bb);
 }
 function clientIp(req) {
-  // Behind a reverse proxy, use the first X-Forwarded-For value (if the proxy is trusted).
-  const xf = req.headers['x-forwarded-for'];
-  if (typeof xf === 'string' && xf.length < 200) return xf.split(',')[0].trim();
+  // Only enable behind a single trusted proxy that appends the client IP.
+  if (process.env.TRUST_PROXY === '1') {
+    const ip = req.headers['x-forwarded-for']?.split(',').pop().trim();
+    if (ip && require('node:net').isIP(ip)) return ip;
+  }
   return req.socket.remoteAddress || 'unknown';
 }
 
@@ -279,21 +281,15 @@ function findPlayer(room, token) {
 // ---------- static files ----------
 // the 'docs' folder can be served both by this server and by GitHub Pages
 const PUBLIC_DIR = path.join(__dirname, 'docs');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-               '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
-               '.woff2': 'font/woff2', '.woff': 'font/woff' };
-
-function serveStatic(req, res) {
-  let rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  if (rel === '/') rel = '/index.html';
-  const filePath = path.join(PUBLIC_DIR, rel);
-  // block path traversal
-  if (!filePath.startsWith(PUBLIC_DIR + path.sep)) { sendJson(res, 403, { error: 'forbidden' }); return; }
-  fs.readFile(filePath, (err, data) => {
+function serveStatic(pathname, res) {
+  if (pathname !== '/' && pathname !== '/index.html') {
+    return sendJson(res, 404, { error: 'not_found' });
+  }
+  fs.readFile(path.join(PUBLIC_DIR, 'index.html'), (err, data) => {
     if (err) { sendJson(res, 404, { error: 'not_found' }); return; }
     securityHeaders(res);
     res.writeHead(200, {
-      'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream',
+      'Content-Type': 'text/html; charset=utf-8',
       'Content-Length': data.length,
       'Cache-Control': 'no-cache',
     });
@@ -304,14 +300,16 @@ function serveStatic(req, res) {
 // ---------- routing ----------
 const server = http.createServer(async (req, res) => {
   const ip = clientIp(req);
-  const url = new URL(req.url, 'http://x');
+  let url;
+  try { url = new URL(req.url, 'http://x'); }
+  catch { return sendJson(res, 400, { error: 'bad_request' }); }
 
   if (rateLimited(ip)) return sendJson(res, 429, { error: 'rate_limited' });
 
   // everything outside /api is static
   if (!url.pathname.startsWith('/api/')) {
     if (req.method !== 'GET') return sendJson(res, 405, { error: 'method_not_allowed' });
-    return serveStatic(req, res);
+    return serveStatic(url.pathname, res);
   }
 
   // --- health check: the client uses this to decide whether online play is available ---
@@ -322,7 +320,7 @@ const server = http.createServer(async (req, res) => {
   // --- SSE stream ---
   if (url.pathname === '/api/events' && req.method === 'GET') {
     const code = url.searchParams.get('room');
-    const token = url.searchParams.get('token');
+    const token = req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
     if (!isCode(code) || !isToken(token)) return sendJson(res, 400, { error: 'bad_request' });
     const room = rooms.get(code);
     if (!room) return sendJson(res, 404, { error: 'room_not_found' });
@@ -346,10 +344,11 @@ const server = http.createServer(async (req, res) => {
     const ping = setInterval(() => { try { res.write(': ping\n\n'); } catch {} }, 25000);
     ping.unref();
 
-    req.on('close', () => {
+    res.on('close', () => {
       clearInterval(ping);
+      if (player.res !== res) return;
       player.connected = false;
-      if (player.res === res) player.res = null;
+      player.res = null;
       room.lastActivity = Date.now();
       broadcast(room);
     });
@@ -359,13 +358,20 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method !== 'POST') return sendJson(res, 405, { error: 'method_not_allowed' });
 
+  if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+    return sendJson(res, 415, { error: 'json_required' });
+  }
   let body;
   try { body = await readBody(req); }
   catch (e) { return sendJson(res, 400, { error: e.message === 'body_too_large' ? 'body_too_large' : 'bad_json' }); }
 
   // --- create room ---
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return sendJson(res, 400, { error: 'bad_json' });
+  }
   if (url.pathname === '/api/create') {
-    const size = Number(body.size);
+    const size = body.size === undefined ? DEFAULT_SIZE : body.size;
+    if (!SIZES.includes(size)) return sendJson(res, 400, { error: 'bad_size' });
     const room = createRoom(size);
     if (!room) return sendJson(res, 503, { error: 'server_busy' });
     const token = makeToken();

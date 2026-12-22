@@ -63,10 +63,10 @@ You have the project folder on your computer. You are going to upload its conten
    - `package.json`
    - `README.md`
    - `render.yaml`
-   - the `docs` folder (which contains `index.html` and a `fonts` folder)
+   - the `docs` folder (which contains `index.html`)
 
 > **Watch out:** when you drag the `docs` folder, everything inside comes with it.
-> After uploading you should see `docs/index.html` and `docs/fonts/...` in the
+> After uploading you should see `docs/index.html` in the
 > list. If you do not, drag the `docs` folder in again.
 
 4. Click the green **Commit changes** button at the bottom of the page.
@@ -163,7 +163,6 @@ There is nothing to do by hand.
 |---|---|
 | Render says "Build failed" / "Cannot find module" | `server.js` is not at the **top level** of the repository. Look at the repo on GitHub: `server.js` should be visible directly, not inside a folder. |
 | Page loads but looks blank or unstyled | The `docs` folder did not upload. Check whether `docs/index.html` exists on GitHub; if not, repeat Step 3. |
-| Fonts look wrong | The `docs/fonts` folder is missing. Upload it the same way. |
 | "Room not found" | The service may have just woken up. Refresh the page and create a new room. Rooms are also deleted automatically after 2 hours. |
 | Your friend sees "Room is full" | Two people are already in that room. Create a new one. |
 | Nothing happens when the code is entered | Codes are 6 characters, uppercase letters and digits only. Easily confused characters (I, O, 1, 0) are never used. |

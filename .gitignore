@@ -1,0 +1,10 @@
+.DS_Store
+Thumbs.db
+
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+node_modules/
+*.log

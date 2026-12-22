@@ -1,21 +1,9 @@
-# Security Policy
+# Security
 
-## Supported Versions
+Report security issues privately through GitHub's **Report a vulnerability** option if available, or contact the maintainer privately. Keep room codes, player tokens and request logs out of public issues.
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+## Hosting
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
-
-## Reporting a Vulnerability
-
-Use this section to tell people how to report a vulnerability.
-
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+- Serve the game over HTTPS. Keep authorization headers and request bodies out of logs.
+- Leave `TRUST_PROXY` unset for direct connections. Set it to `1` only if a single trusted reverse proxy appends the client IP to `X-Forwarded-For` and direct access to the server is blocked.
+- Disable response buffering for `/api/events`. Rooms live in memory on a single server.
